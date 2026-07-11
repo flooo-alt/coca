@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CollabCamp — Management Workspace</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        
+        :root {
+            --bg: #07090E;
+            --surface: rgba(255, 255, 255, 0.03);
+            --surfaceHover: rgba(255, 255, 255, 0.06);
+            --border: rgba(255, 255, 255, 0.07);
+            --teal: #2DD4BF;
+            --purple: #A78BFA;
+            --amber: #FBBF24;
+            --rose: #FB7185;
+            --text: #E2E8F0;
+            --sub: #64748B;
+            --grad: linear-gradient(135deg, #2DD4BF, #A78BFA);
+            --grad-text: linear-gradient(135deg, #5EEAD4, #A78BFA);
+        }
+
+        /* Perbaikan Kontras Warna Dropdown dan Opsi di Browser */
+        select, select option {
+            background-color: #0F172A !important;
+            color: #E2E8F0 !important;
+        }
+        select:focus {
+            outline: none;
+            border-color: var(--teal) !important;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; display: flex; align-items: center; justify-content: center; }
+
+        .blob-1 { position: fixed; top: -10%; left: -10%; width: 500px; height: 500px; border-radius: 50%; background: var(--teal); filter: blur(150px); opacity: 0.06; pointer-events: none; z-index: 0; }
+        .blob-2 { position: fixed; bottom: -10%; right: -10%; width: 500px; height: 500px; border-radius: 50%; background: var(--purple); filter: blur(150px); opacity: 0.06; pointer-events: none; z-index: 0; }
+
+        .header-text { text-align: center; margin-bottom: 28px; }
+        .header-text h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.04em; }
+        .header-text p { font-size: 13px; color: var(--sub); margin-top: 5px; }
+        
+        .grad-text { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+        .glass { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; backdrop-filter: blur(12px); padding: 28px; transition: all 0.2s; z-index: 1; }
+        
+        .tabs { display: flex; background: rgba(255,255,255,0.03); border-radius: 10px; padding: 4px; margin-bottom: 24px; }
+        .tab-btn { flex: 1; padding: 10px 0; border: none; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; background: none; color: var(--sub); transition: all 0.2s; }
+        .tab-btn.active { background: var(--grad); color: #05070B; }
+
+        .input-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; width: 100%; }
+        .input-group label { font-size: 11px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.08em; }
+        .input-group input, .input-group select, .input-group textarea { background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; color: var(--text); font-size: 14px; font-family: inherit; outline: none; transition: border-color 0.15s; }
+        .input-group input:focus, .input-group select:focus { border-color: var(--teal); }
+
+        .btn-primary { background: var(--grad); color: #05070B; border: none; border-radius: 10px; font-weight: 600; font-size: 14px; padding: 12px 20px; width: 100%; cursor: pointer; transition: opacity 0.15s; margin-top: 8px; }
+        .btn-primary:hover { opacity: 0.85; }
+        .btn-secondary { background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
+        .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+        
+        .btn-text { background: none; border: none; color: var(--sub); cursor: pointer; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; padding: 0; margin-bottom: 20px; transition: color 0.2s;}
+        .btn-text:hover { color: var(--text); }
+
+        .helper-text { font-size: 12px; color: var(--sub); text-align: center; margin-top: 14px; }
+
+        .main-wrapper { width: 100%; max-width: 400px; padding: 20px; }
+        .selection-wrapper { width: 100%; max-width: 680px; padding: 20px; display: none; z-index: 2; }
+        
+        .select-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 32px; }
+        .action-card { cursor: pointer; text-align: center; padding: 40px 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); transition: all 0.2s; }
+        .action-card:hover { transform: translateY(-4px); border-color: var(--teal); background: var(--surfaceHover); }
+        
+        .icon-box { width: 56px; height: 56px; background: rgba(255,255,255,0.05); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px auto; font-size: 24px; color: var(--teal); }
+        
+        /* Gaya UI Riwayat Room */
+        .history-section { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--border); }
+        .history-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+        .history-item { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.02); border: 1px solid var(--border); padding: 14px 20px; border-radius: 12px; cursor: pointer; transition: all 0.15s; }
+        .history-item:hover { background: rgba(255,255,255,0.05); border-color: var(--purple); transform: translateX(2px); }
+
+        .sub-view { display: none; }
+
+        /* App Workspace Layout */
+        .app-container { width: 100%; max-width: 1400px; padding: 32px 24px; display: none; z-index: 5; flex-direction: column; gap: 24px; }
+        .app-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 20px; }
+        .workspace-layout { display: grid; grid-template-columns: 280px 1fr 340px; gap: 24px; align-items: start; }
+        
+        .sidebar-left { display: flex; flex-direction: column; gap: 10px; }
+        .menu-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--sub); transition: all 0.2s; }
+        .menu-item:hover, .menu-item.active { background: rgba(255,255,255,0.04); color: var(--text); }
+        .menu-item.active { border-left: 3px solid var(--teal); }
+        
+        .center-content { display: flex; flex-direction: column; gap: 24px; }
+        .task-list { display: flex; flex-direction: column; gap: 12px; }
+        .task-card { display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.02); border: 1px solid var(--border); padding: 16px; border-radius: 12px; }
+        .task-info { display: flex; align-items: center; gap: 14px; }
+        .checkbox { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .checkbox.checked { background: var(--teal); border-color: var(--teal); color: #05070B; font-size: 12px; }
+        .task-card.completed .task-title { text-decoration: line-through; color: var(--sub); }
+        
+        .alert-badge { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px; }
+        .alert-danger { background: rgba(251, 113, 133, 0.1); color: var(--rose); }
+        .alert-warning { background: rgba(251, 191, 36, 0.1); color: var(--amber); }
+        .alert-success { background: rgba(45, 212, 191, 0.1); color: var(--teal); }
+
+        .sidebar-right { display: flex; flex-direction: column; gap: 24px; }
+        .thread-item { background: rgba(255,255,255,0.02); padding: 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 12px; margin-bottom: 10px;}
+        .section-title { font-size: 12px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        
+        .admin-box { background: rgba(167, 139, 250, 0.05); border: 1px dashed var(--purple); padding: 16px; border-radius: 12px; margin-bottom: 16px; }
+    </style>
+</head>
+<body>
+
+    <div class="blob-1"></div>
+    <div class="blob-2"></div>
+
+    <div class="main-wrapper" id="auth-screen">
+        <div class="header-text">
+            <div style="font-size: 28px; margin-bottom: 6px;">✦</div>
+            <h1>Collab<span class="grad-text">Camp</span></h1>
+            <p>Platform kolaborasi event kampus</p>
+        </div>
+        <div class="glass">
+            <div class="tabs">
+                <button class="tab-btn active" id="btn-tab-login" onclick="switchAuthTab('login')">Sign In</button>
+                <button class="tab-btn" id="btn-tab-reg" onclick="switchAuthTab('register')">Buat Akun</button>
+            </div>
+            <div id="form-displayName-container" class="input-group" style="display: none;">
+                <label>Nama Lengkap</label>
+                <input type="text" id="auth-name" placeholder="Andi Kusuma">
+            </div>
+            <div class="input-group">
+                <label>Username</label>
+                <input type="text" id="auth-user" placeholder="username_kamu">
+            </div>
+            <div class="input-group">
+                <label>Password</label>
+                <input type="password" id="auth-pass" placeholder="••••••••">
+            </div>
+            <button class="btn-primary" id="auth-submit-btn" onclick="handleAuthSubmit()">Masuk Aplikasi →</button>
+            <p class="helper-text" id="helper-text">Belum punya akun? Klik <strong>Buat Akun</strong> di atas.</p>
+        </div>
+    </div>
+
+    <div class="selection-wrapper" id="selection-screen">
+        <div class="flex-between" style="border-bottom: 1px solid var(--border); padding-bottom: 20px;">
+            <div>
+                <h1>Halo, <span id="user-greeting" class="grad-text">Panitia</span>!</h1>
+                <p style="color: var(--sub); font-size: 14px;">Silahkan buat wadah baru atau join event yang ada.</p>
+            </div>
+            <button class="btn-secondary" onclick="logout()">Sign Out</button>
+        </div>
+
+        <div id="selection-main">
+            <div class="select-grid">
+                <div class="action-card" onclick="showSubView('create')">
+                    <div class="icon-box">✦</div>
+                    <h3>Mulai Event Baru</h3>
+                    <p style="color: var(--sub); font-size: 12px; margin-top: 6px;">Bertindak sebagai Ketua / Admin Utama.</p>
+                </div>
+                <div class="action-card" onclick="showSubView('join')">
+                    <div class="icon-box">👥</div>
+                    <h3>Join Event yang Ada</h3>
+                    <p style="color: var(--sub); font-size: 12px; margin-top: 6px;">Masuk ke dalam ruangan kepanitiaan menggunakan kode.</p>
+                </div>
+            </div>
+
+            <div class="history-section" id="room-history-section" style="display: none;">
+                <p class="section-title">🕒 Room yang Pernah Kamu Masuki</p>
+                <div class="history-list" id="room-history-list"></div>
+            </div>
+        </div>
+
+        <div id="view-create" class="sub-view" style="margin-top: 24px;">
+            <button class="btn-text" onclick="hideSubView()">← Kembali</button>
+            <div class="glass">
+                <h3 style="margin-bottom: 16px;">Mulai Wadah Event Baru</h3>
+                <div class="input-group">
+                    <label>Nama Event / Acara</label>
+                    <input type="text" id="new-event-name" placeholder="Contoh: Malam Keakraban Informatika 2026">
+                </div>
+                <button class="btn-primary" onclick="handleCreateEvent()">Buat Container Event</button>
+            </div>
+        </div>
+
+        <div id="view-join" class="sub-view" style="margin-top: 24px;">
+            <button class="btn-text" onclick="hideSubView()">← Kembali</button>
+            <div class="glass">
+                <h3 style="margin-bottom: 16px;">Bergabung ke Event</h3>
+                <div class="input-group">
+                    <label>Kode Event (Minta ke Ketua)</label>
+                    <input type="text" id="join-event-code" placeholder="Contoh: EVT-X7A2B">
+                </div>
+                <div class="input-group">
+                    <label>Pilih Ruang Divisi Anda</label>
+                    <select id="join-event-division">
+                        <option value="">Masukkan kode event terlebih dahulu...</option>
+                    </select>
+                </div>
+                <button class="btn-primary" onclick="handleJoinEvent()">Masuk Wadah Event →</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container" id="app-screen">
+        <div class="app-header">
+            <div>
+                <h1 id="txt-workspace-name" class="grad-text">Nama Event</h1>
+                <p style="color: var(--sub); font-size: 13px;">Kode Akses: <strong id="txt-event-code" style="color: var(--text);">CODE</strong></p>
+            </div>
+            <div style="text-align: right; display: flex; align-items: center; gap: 16px;">
+                <div>
+                    <h4 id="txt-profile-name">Nama User</h4>
+                    <p id="txt-profile-div" style="color: var(--purple); font-size: 12px; font-weight: 600;">Divisi</p>
+                </div>
+                <button class="btn-secondary" onclick="leaveWorkspace()">Keluar Ruangan</button>
+            </div>
+        </div>
+
+        <div class="workspace-layout">
+            <div class="sidebar-left">
+                <div id="admin-division-control" class="admin-box" style="display: none;">
+                    <p class="section-title" style="color: var(--purple);">Panel Admin</p>
+                    <button class="btn-primary" style="font-size: 12px; padding: 8px 12px; margin-top: 0;" onclick="promptAddDivision()">+ Tambah Divisi</button>
+                </div>
+                
+                <p class="section-title">Ruang Kerja / Divisi</p>
+                <div id="div-menu-container"></div>
+            </div>
+
+            <div class="center-content">
+                <div class="glass">
+                    <div class="flex-between" style="margin-bottom: 16px;">
+                        <h3 id="txt-current-room-view">Semua Progress Tugas</h3>
+                        <button class="btn-secondary" id="btn-trigger-add-task" style="font-size: 12px; padding: 6px 12px;" onclick="showAddTaskModal()">+ Tugas Baru</button>
+                    </div>
+
+                    <div id="task-form-area" style="display: none; background: rgba(255,255,255,0.02); padding: 16px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 16px;">
+                        <div class="input-group">
+                            <label>Judul Tugas</label>
+                            <input type="text" id="task-title" placeholder="Contoh: Booking Gedung Serbaguna">
+                        </div>
+                        <div class="input-group">
+                            <label>Divisi Penanggung Jawab</label>
+                            <select id="task-target-division"></select>
+                        </div>
+                        <div class="input-group">
+                            <label>Deadline</label>
+                            <input type="datetime-local" id="task-deadline">
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            <button class="btn-primary" style="margin: 0;" onclick="submitTask()">Simpan</button>
+                            <button class="btn-secondary" onclick="document.getElementById('task-form-area').style.display='none'">Batal</button>
+                        </div>
+                    </div>
+
+                    <div class="task-list" id="task-list-container"></div>
+                </div>
+            </div>
+
+            <div class="sidebar-right">
+                <div class="glass" style="padding: 20px;">
+                    <p class="section-title">📌 Pengumuman Inti</p>
+                    <div id="admin-post-area" style="display: none; flex-direction: column; gap: 8px; margin-bottom: 16px;">
+                        <textarea id="announcement-text" placeholder="Ketik pengumuman baru..." rows="2" style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 8px; padding: 10px; color: var(--text); resize: none; font-family: inherit; font-size: 13px;"></textarea>
+                        <button class="btn-primary" style="font-size: 12px; padding: 8px; margin: 0;" onclick="submitAnnouncement()">Kirim Pengumuman</button>
+                    </div>
+                    <div id="announcement-container" style="max-height: 200px; overflow-y: auto;"></div>
+                </div>
+
+                <div class="glass" style="padding: 20px;">
+                    <p class="section-title">⏱️ Log Aktivitas Ruangan</p>
+                    <div id="log-container" style="max-height: 250px; overflow-y: auto;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentMode = 'login';
+        let currentUser = '';
+        let currentName = '';
+        
+        let currentEventCode = '';
+        let currentDivision = '';
+        let selectedRoomFilter = 'all'; 
+        let refreshInterval = null;
+
+        document.getElementById('join-event-code').addEventListener('input', function(e) {
+            let code = e.target.value.trim().toUpperCase();
+            if(code.length >= 9) {
+                fetchDivisionsForJoin(code);
+            }
+        });
+
+        function switchAuthTab(mode) {
+            currentMode = mode;
+            document.getElementById('btn-tab-login').classList.toggle('active', mode === 'login');
+            document.getElementById('btn-tab-reg').classList.toggle('active', mode === 'register');
+            document.getElementById('form-displayName-container').style.display = mode === 'register' ? 'flex' : 'none';
+            document.getElementById('auth-submit-btn').innerText = mode === 'login' ? 'Masuk Aplikasi →' : 'Daftar Akun Baru →';
+            document.getElementById('helper-text').innerHTML = mode === 'login' ? 
+                'Belum punya akun? Klik <strong>Buat Akun</strong> di atas.' : 'Sudah punya akun? Klik <strong>Sign In</strong> di atas.';
+        }
+
+        function handleAuthSubmit() {
+            const user = document.getElementById('auth-user').value.trim();
+            const pass = document.getElementById('auth-pass').value.trim();
+            const name = document.getElementById('auth-name').value.trim();
+
+            if(!user || !pass || (currentMode === 'register' && !name)) {
+                alert("Mohon lengkapi semua kolom!"); return;
+            }
+
+            let bodyData = `username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}`;
+            if(currentMode === 'register') bodyData += `&name=${encodeURIComponent(name)}`;
+
+            fetch('/api/' + currentMode, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: bodyData
+            })
+            .then(r => r.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    if(currentMode === 'login') {
+                        currentUser = data.username;
+                        currentName = data.name;
+                        document.getElementById('user-greeting').innerText = currentName;
+                        
+                        document.getElementById('auth-screen').style.display = 'none';
+                        document.getElementById('selection-screen').style.display = 'block';
+                        
+                        // Muat riwayat room setelah berhasil login
+                        loadRoomHistory();
+                    } else {
+                        alert("Registrasi sukses! Silahkan Sign In.");
+                        switchAuthTab('login');
+                    }
+                } else {
+                    alert(data.message);
+                }
+            }).catch(() => alert("Gagal terhubung ke server Java backend."));
+        }
+
+        function showSubView(type) {
+            document.getElementById('selection-main').style.display = 'none';
+            document.getElementById('view-create').style.display = type === 'create' ? 'block' : 'none';
+            document.getElementById('view-join').style.display = type === 'join' ? 'block' : 'none';
+        }
+
+        function hideSubView() {
+            document.getElementById('selection-main').style.display = 'block';
+            document.getElementById('view-create').style.display = 'none';
+            document.getElementById('view-join').style.display = 'none';
+            loadRoomHistory();
+        }
+
+        function handleCreateEvent() {
+            const eName = document.getElementById('new-event-name').value.trim();
+            if(!eName) { alert("Tulis nama event terlebih dahulu!"); return; }
+
+            fetch('/api/create-event', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `eventName=${encodeURIComponent(eName)}&creator=${encodeURIComponent(currentUser)}`
+            })
+            .then(r => r.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    alert(`🎉 Event "${eName}" Berhasil Dibuat!\n\nSalin & Bagikan Kode Akses ini:\n👉 ${data.code}`);
+                    // Simpan ke riwayat lokal browser
+                    saveToHistory(data.code, eName, "Ketua");
+                    enterWorkspace(data.code, "Ketua");
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+
+        function fetchDivisionsForJoin(code) {
+            fetch('/api/get-event', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `eventCode=${encodeURIComponent(code)}`
+            })
+            .then(r => r.json())
+            .then(data => {
+                const select = document.getElementById('join-event-division');
+                select.innerHTML = '';
+                
+                if(data.status === 'error') {
+                    select.innerHTML = '<option value="">Kode tidak valid / Event tidak ada</option>';
+                    return;
+                }
+
+                if(!data.divisions || data.divisions.length === 0) {
+                    select.innerHTML = '<option value="">Belum ada divisi, minta Admin menambahkankannya dulu</option>';
+                    return;
+                }
+
+                data.divisions.forEach(d => {
+                    select.innerHTML += `<option value="${d}">${d}</option>`;
+                });
+            });
+        }
+
+        function handleJoinEvent() {
+            const code = document.getElementById('join-event-code').value.trim().toUpperCase();
+            const div = document.getElementById('join-event-division').value;
+
+            if(!code || !div) { alert("Lengkapi kode dan pilih ruang divisi!"); return; }
+
+            fetch('/api/join-event', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `eventCode=${encodeURIComponent(code)}&username=${encodeURIComponent(currentUser)}&division=${encodeURIComponent(div)}`
+            })
+            .then(r => r.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    // Ambil detail nama event untuk disimpan ke riwayat
+                    fetch('/api/get-event', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: `eventCode=${encodeURIComponent(code)}`
+                    })
+                    .then(res => res.json())
+                    .then(evtData => {
+                        saveToHistory(code, evtData.name || "Event Room", div);
+                        enterWorkspace(code, div);
+                    });
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+
+        // Fungsi Menyimpan Data Room ke LocalStorage (Spesifik Per User)
+        function saveToHistory(code, name, division) {
+            let historyKey = 'collabcamp_history_' + currentUser;
+            let currentHistory = JSON.parse(localStorage.getItem(historyKey)) || [];
+            
+            // Hapus jika sudah pernah ada agar tidak duplikat, lalu unshift ke paling atas
+            currentHistory = currentHistory.filter(item => item.code !== code);
+            currentHistory.unshift({ code: code, name: name, division: division });
+            
+            localStorage.setItem(historyKey, JSON.stringify(currentHistory));
+        }
+
+        // Fungsi Merender Daftar Riwayat Room di Halaman Depan
+        function loadRoomHistory() {
+            let historyKey = 'collabcamp_history_' + currentUser;
+            let currentHistory = JSON.parse(localStorage.getItem(historyKey)) || [];
+            
+            const section = document.getElementById('room-history-section');
+            const listContainer = document.getElementById('room-history-list');
+            
+            if (currentHistory.length === 0) {
+                section.style.display = 'none';
+                return;
+            }
+            
+            section.style.display = 'block';
+            listContainer.innerHTML = '';
+            
+            currentHistory.forEach(item => {
+                listContainer.innerHTML += `
+                    <div class="history-item" onclick="enterWorkspace('${item.code}', '${item.division}')">
+                        <div>
+                            <strong style="color: var(--teal); font-size: 14px;">📂 ${item.name}</strong>
+                            <p style="color: var(--sub); font-size: 11px; margin-top: 2px;">Masuk sebagai: <span style="color: var(--purple); font-weight:600;">${item.division}</span></p>
+                        </div>
+                        <div style="text-align: right;">
+                            <span style="background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight:700; border: 1px solid var(--border);">${item.code}</span>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function enterWorkspace(eventCode, division) {
+            currentEventCode = eventCode;
+            currentDivision = division;
+            selectedRoomFilter = 'all';
+
+            document.getElementById('selection-screen').style.display = 'none';
+            document.getElementById('app-screen').style.display = 'flex';
+
+            document.getElementById('txt-profile-name').innerText = currentName;
+            document.getElementById('txt-profile-div').innerText = currentDivision;
+            document.getElementById('txt-event-code').innerText = eventCode;
+
+            // Proteksi Hak Akses Admin (Case-Insensitive)
+            const d = division.toLowerCase();
+            const isAdmin = d.includes('ketua') || d.includes('sekretaris') || d.includes('bendahara') || d.includes('inti') || d.includes('admin');
+            
+            document.getElementById('admin-division-control').style.display = isAdmin ? 'block' : 'none';
+            document.getElementById('admin-post-area').style.display = isAdmin ? 'flex' : 'none';
+
+            fetchEventData();
+            refreshInterval = setInterval(fetchEventData, 3000); 
+        }
+
+        function fetchEventData() {
+            if(!currentEventCode) return;
+            fetch('/api/get-event', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `eventCode=${encodeURIComponent(currentEventCode)}`
+            })
+            .then(r => r.json())
+            .then(data => {
+                if(data.status === 'error') { leaveWorkspace(); return; }
+
+                document.getElementById('txt-workspace-name').innerText = data.name;
+                renderSidebarMenu(data.divisions);
+                renderTaskSelectOptions(data.divisions);
+                renderTasks(data.tasks);
+                renderAnnouncements(data.announcements);
+                renderLogs(data.logs);
+            });
+        }
+
+        function renderSidebarMenu(divisions) {
+            const container = document.getElementById('div-menu-container');
+            let html = `<div class="menu-item ${selectedRoomFilter === 'all' ? 'active' : ''}" onclick="filterRoom('all')">
+                            <span>🌍 Semua Progress</span>
+                        </div>`;
+
+            divisions.forEach(d => {
+                html += `<div class="menu-item ${selectedRoomFilter === d ? 'active' : ''}" onclick="filterRoom('${d}')">
+                            <span>📂 ${d}</span>
+                         </div>`;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function renderTaskSelectOptions(divisions) {
+            const select = document.getElementById('task-target-division');
+            let currentSelection = select.value;
+            select.innerHTML = '';
+            divisions.forEach(d => {
+                select.innerHTML += `<option value="${d}">${d}</option>`;
+            });
+            if(currentSelection) select.value = currentSelection;
+        }
+
+        function filterRoom(roomName) {
+            selectedRoomFilter = roomName;
+            document.getElementById('txt-current-room-view').innerText = roomName === 'all' ? 'Semua Progress Tugas' : `Ruang — ${roomName}`;
+            fetchEventData();
+        }
+
+        function promptAddDivision() {
+            const divName = prompt("Masukkan nama Ruang Divisi baru:\n(Contoh: Divisi Konsumsi)");
+            if(!divName || divName.trim() === "") return;
+
+            fetch('/api/add-division', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `eventCode=${encodeURIComponent(currentEventCode)}&divisionName=${encodeURIComponent(divName)}&username=${encodeURIComponent(currentUser)}&division=${encodeURIComponent(currentDivision)}`
+            })
+            .then(r => r.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    alert(`Berhasil membuat ruang untuk ${divName}!`);
+                    fetchEventData();
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+
+        function renderTasks(tasks) {
+            const container = document.getElementById('task-list-container');
+            container.innerHTML = '';
+
+            let filtered = tasks;
+            if(selectedRoomFilter !== 'all') {
+                filtered = tasks.filter(t => t.division === selectedRoomFilter);
+            }
+
+            if(filtered.length === 0) {
+                container.innerHTML = '<p style="color:var(--sub); font-size:13px; text-align:center; padding:20px;">Tidak ada tugas di kategori ini.</p>';
+                return;
+            }
+
+            filtered.forEach(t => {
+                let badgeClass = 'alert-warning';
+                if(t.isCompleted) badgeClass = 'alert-success';
+                else if(t.alert && (t.alert.includes('🚨') || t.alert.includes('TERLAMBAT'))) badgeClass = 'alert-danger';
+
+                container.innerHTML += `
+                    <div class="task-card ${t.isCompleted ? 'completed' : ''}">
+                        <div class="task-info">
+                            <div class="checkbox ${t.isCompleted ? 'checked' : ''}" onclick="toggleTask(${t.id})">
+                                ${t.isCompleted ? '✓' : ''}
+                            </div>
+                            <div>
+                                <p class="task-title" style="font-weight:600; font-size:14px;">${t.title}</p>
+                                <span style="font-size:11px; color:var(--purple)">📍 ${t.division}</span>
+                            </div>
+                        </div>
+                        <span class="alert-badge ${badgeClass}">${t.alert || ''}</span>
+                    </div>
+                `;
+            });
+        }
+
+        function toggleTask(id) {
+            fetch('/api/toggle-task', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `eventCode=${encodeURIComponent(currentEventCode)}&username=${encodeURIComponent(currentUser)}&division=${encodeURIComponent(currentDivision)}&taskId=${id}`
+            })
+            .then(r => r.json())
+            .then(data => {
+                if(data.status === 'success') fetchEventData();
+                else alert(data.message);
+            });
+        }
+
+        function showAddTaskModal() {
+            document.getElementById('task-form-area').style.display = 'block';
+        }
+
+        function submitTask() {
+            const title = document.getElementById('task-title').value.trim();
+            const targetDiv = document.getElementById('task-target-division').value;
+            const deadline = document.getElementById('task-deadline').value;
+
+            if(!title || !targetDiv || !deadline) { alert("Lengkapi data tugas!"); return; }
+
+            fetch('/api/add-task', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `eventCode=${encodeURIComponent(currentEventCode)}&username=${encodeURIComponent(currentUser)}&division=${encodeURIComponent(currentDivision)}&title=${encodeURIComponent(title)}&targetDivision=${encodeURIComponent(targetDiv)}&deadline=${encodeURIComponent(deadline)}`
+            })
+            .then(r => r.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    document.getElementById('task-form-area').style.display = 'none';
+                    document.getElementById('task-title').value = '';
+                    fetchEventData();
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+
+        function submitAnnouncement() {
+            const txt = document.getElementById('announcement-text').value.trim();
+            if(!txt) return;
+
+            fetch('/api/add-announcement', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `eventCode=${encodeURIComponent(currentEventCode)}&username=${encodeURIComponent(currentUser)}&division=${encodeURIComponent(currentDivision)}&text=${encodeURIComponent(txt)}`
+            })
+            .then(r => r.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    document.getElementById('announcement-text').value = '';
+                    fetchEventData();
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+
+        function renderAnnouncements(arr) {
+            const con = document.getElementById('announcement-container');
+            if(!con || !arr) return;
+            con.innerHTML = '';
+            arr.forEach(a => {
+                con.innerHTML += `
+                    <div class="thread-item" style="border-left: 3px solid var(--amber)">
+                        <div class="flex-between" style="margin-bottom:4px; font-weight:700; color:var(--amber)">
+                            <span>📣 ${a.by}</span> <span style="color:var(--sub); font-size:10px;">${a.at}</span>
+                        </div>
+                        <p style="color:var(--text); line-height:1.4;">${a.text}</p>
+                    </div>
+                `;
+            });
+        }
+
+        function renderLogs(arr) {
+            const con = document.getElementById('log-container');
+            if(!con || !arr) return;
+            con.innerHTML = '';
+            arr.forEach(l => {
+                con.innerHTML += `
+                    <div class="thread-item">
+                        <span style="color:var(--sub)">[${l.at}]</span> <strong>${l.by}</strong>: ${l.text}
+                    </div>
+                `;
+            });
+        }
+
+        function leaveWorkspace() {
+            if(refreshInterval) clearInterval(refreshInterval);
+            currentEventCode = '';
+            document.getElementById('app-screen').style.display = 'none';
+            document.getElementById('selection-screen').style.display = 'block';
+            hideSubView();
+        }
+
+        function logout() {
+            currentUser = '';
+            currentName = '';
+            document.getElementById('selection-screen').style.display = 'none';
+            document.getElementById('auth-screen').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
