@@ -1,476 +1,222 @@
 package com.coca.tracker.controller;
 
-
-
+import com.coca.tracker.model.*;
+import com.coca.tracker.repository.*;
 import java.time.LocalDateTime;
-
 import java.time.format.DateTimeFormatter;
-
 import java.util.*;
-
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-
-
 @RestController
-
 @RequestMapping("/api")
-
 @CrossOrigin(origins = "*")
-
 public class WebController {
 
-
-
-    // Database Simulasi di RAM (In-Memory)
-
-    private static Map<String, Map<String, String>> userMap = new HashMap<>(); // username -> {password, name}
-
-    private static Map<String, Map<String, Object>> eventMap = new HashMap<>(); // eventCode -> Data Event
-
-
-
-    // Formatter Waktu untuk Log & Pengumuman
+    @Autowired private UserRepository userRepository;
+    @Autowired private EventRepository eventRepository;
+    @Autowired private DivisionRepository divisionRepository;
+    @Autowired private TaskRepository taskRepository;
+    @Autowired private AnnouncementRepository announcementRepository;
+    @Autowired private LogRepository logRepository;
 
     private final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd MMM, HH:mm");
 
-
-
     @PostMapping("/register")
-
     public Map<String, String> register(@RequestParam String username, @RequestParam String password, @RequestParam String name) {
-
         Map<String, String> response = new HashMap<>();
-
-        if (userMap.containsKey(username)) {
-
+        if (userRepository.existsById(username)) {
             response.put("status", "error");
-
             response.put("message", "Username sudah digunakan!");
-
             return response;
-
         }
-
-        
-
-        Map<String, String> userData = new HashMap<>();
-
-        userData.put("password", password);
-
-        userData.put("name", name);
-
-        userMap.put(username, userData);
-
-
-
+        // Menyesuaikan dengan constructor User (username, password, namaLengkap, role)
+        User newUser = new User(username, password, name, "Panitia");
+        userRepository.save(newUser);
         response.put("status", "success");
-
         return response;
-
     }
-
-
 
     @PostMapping("/login")
-
     public Map<String, String> login(@RequestParam String username, @RequestParam String password) {
-
         Map<String, String> response = new HashMap<>();
-
-        if (userMap.containsKey(username) && userMap.get(username).get("password").equals(password)) {
-
+        User user = userRepository.findByUsername(username);
+        
+        // Proteksi jika user tidak ditemukan untuk menghindari NullPointerException
+        if (user != null && user.getPassword().equals(password)) {
             response.put("status", "success");
-
-            response.put("username", username);
-
-            response.put("name", userMap.get(username).get("name"));
-
+            response.put("username", user.getUsername());
+            // Pastikan method di User.java adalah getNamaLengkap() atau getName() sesuai variabelnya
+            response.put("name", user.getNamaLengkap());
         } else {
-
             response.put("status", "error");
-
             response.put("message", "Username atau password salah!");
-
         }
-
         return response;
-
     }
-
-
 
     @PostMapping("/create-event")
-
     public Map<String, Object> createEvent(@RequestParam String eventName, @RequestParam String creator) {
-
         Map<String, Object> response = new HashMap<>();
-
-        
-
-        // Generate kode event unik secara acak (Contoh: EVT-X7A2)
-
         String eventCode = "EVT-" + UUID.randomUUID().toString().substring(0, 5).toUpperCase();
 
+        Event event = new Event(eventCode, eventName, creator);
+        eventRepository.save(event);
 
+        List<String> defaultDivisions = Arrays.asList("Ketua", "Divisi Logistik", "Divisi Acara", "Divisi Hubungan Luar");
+        for (String divName : defaultDivisions) {
+            divisionRepository.save(new Division(eventCode, divName));
+        }
 
-        Map<String, Object> eventData = new HashMap<>();
-
-        eventData.put("name", eventName);
-
-        eventData.put("code", eventCode);
-
-        
-
-        // Buat list divisi bawaan secara otomatis
-
-        List<String> divisions = new ArrayList<>(Arrays.asList("Ketua", "Divisi Logistik", "Divisi Acara", "Divisi Hubungan Luar"));
-
-        eventData.put("divisions", divisions);
-
-        
-
-        // Tempat penampungan tugas, pengumuman, dan log aktivitas
-
-        eventData.put("tasks", new ArrayList<Map<String, Object>>());
-
-        eventData.put("announcements", new ArrayList<Map<String, Object>>());
-
-        
-
-        List<Map<String, String>> logs = new ArrayList<>();
-
-        Map<String, String> initialLog = new HashMap<>();
-
-        initialLog.put("at", LocalDateTime.now().format(formatter));
-
-        initialLog.put("by", "Sistem");
-
-        initialLog.put("text", "Wadah event \"" + eventName + "\" resmi dibuat oleh " + creator);
-
-        logs.add(initialLog);
-
-        eventData.put("logs", logs);
-
-
-
-        eventMap.put(eventCode, eventData);
-
-
+        Log initialLog = new Log(eventCode, "Sistem", "Wadah event \"" + eventName + "\" resmi dibuat oleh " + creator);
+        logRepository.save(initialLog);
 
         response.put("status", "success");
-
         response.put("code", eventCode);
-
         return response;
-
     }
-
-
 
     @PostMapping("/get-event")
-
     public Map<String, Object> getEvent(@RequestParam String eventCode) {
-
         Map<String, Object> response = new HashMap<>();
-
-        if (!eventMap.containsKey(eventCode)) {
-
+        Optional<Event> eventOpt = eventRepository.findById(eventCode);
+        if (eventOpt.isEmpty()) {
             response.put("status", "error");
-
             response.put("message", "Event tidak ditemukan!");
-
             return response;
-
         }
 
-        
-
-        Map<String, Object> eventData = eventMap.get(eventCode);
-
+        Event event = eventOpt.get();
         response.put("status", "success");
+        response.put("name", event.getEventName());
 
-        response.put("name", eventData.get("name"));
+        List<String> divNames = new ArrayList<>();
+        divisionRepository.findByEventCode(eventCode).forEach(d -> divNames.add(d.getDivisionName()));
+        response.put("divisions", divNames);
 
-        response.put("divisions", eventData.get("divisions"));
+        List<Map<String, Object>> taskList = new ArrayList<>();
+        for (Task t : taskRepository.findByEventCode(eventCode)) {
+            Map<String, Object> tm = new HashMap<>();
+            tm.put("id", t.getId());
+            tm.put("title", t.getTitle());
+            tm.put("division", t.getTargetDivision());
+            tm.put("isCompleted", t.isCompleted());
+            tm.put("alert", t.getAlertStatus());
+            taskList.add(tm);
+        }
+        response.put("tasks", taskList);
 
-        response.put("tasks", eventData.get("tasks"));
+        List<Map<String, Object>> annList = new ArrayList<>();
+        for (Announcement a : announcementRepository.findByEventCodeOrderByIdDesc(eventCode)) {
+            Map<String, Object> am = new HashMap<>();
+            am.put("by", a.getPostedBy() + " (" + a.getDivisionContext() + ")");
+            am.put("at", a.getCreatedAt() != null ? a.getCreatedAt().format(formatter) : LocalDateTime.now().format(formatter));
+            am.put("text", a.getAnnouncementText());
+            annList.add(am);
+        }
+        response.put("announcements", annList);
 
-        response.put("announcements", eventData.get("announcements"));
-
-        response.put("logs", eventData.get("logs"));
+        List<Map<String, String>> logList = new ArrayList<>();
+        for (Log l : logRepository.findByEventCodeOrderByIdDesc(eventCode)) {
+            Map<String, String> lm = new HashMap<>();
+            lm.put("at", l.getCreatedAt() != null ? l.getCreatedAt().format(formatter) : LocalDateTime.now().format(formatter));
+            lm.put("by", l.getLogBy());
+            lm.put("text", l.getLogText());
+            logList.add(lm);
+        }
+        response.put("logs", logList);
 
         return response;
-
     }
-
-
 
     @PostMapping("/join-event")
-
     public Map<String, Object> joinEvent(@RequestParam String eventCode, @RequestParam String username, @RequestParam String division) {
-
         Map<String, Object> response = new HashMap<>();
-
-        if (!eventMap.containsKey(eventCode)) {
-
+        if (!eventRepository.existsById(eventCode)) {
             response.put("status", "error");
-
             response.put("message", "Kode event tidak valid!");
-
             return response;
-
         }
 
-
-
-        // Catat log gabungnya panitia baru ke workspace
-
-        Map<String, Object> eventData = eventMap.get(eventCode);
-
-        List<Map<String, String>> logs = (List<Map<String, String>>) eventData.get("logs");
-
-        
-
-        Map<String, String> joinLog = new HashMap<>();
-
-        joinLog.put("at", LocalDateTime.now().format(formatter));
-
-        joinLog.put("by", username);
-
-        joinLog.put("text", "Bergabung ke dalam koordinasi di ruang " + division);
-
-        logs.add(0, joinLog); // Taruh di paling atas
-
-
+        Log joinLog = new Log(eventCode, username, "Bergabung ke dalam koordinasi di ruang " + division);
+        logRepository.save(joinLog);
 
         response.put("status", "success");
-
         response.put("code", eventCode);
-
         return response;
-
     }
-
-
 
     @PostMapping("/add-division")
-
     public Map<String, Object> addDivision(@RequestParam String eventCode, @RequestParam String divisionName, 
-
-                                          @RequestParam String username, @RequestParam String division) {
-
+                                           @RequestParam String username, @RequestParam String division) {
         Map<String, Object> response = new HashMap<>();
-
-        if (!eventMap.containsKey(eventCode)) {
-
+        if (!eventRepository.existsById(eventCode)) {
             response.put("status", "error");
-
             response.put("message", "Event tidak ditemukan!");
-
             return response;
-
         }
 
-
-
-        Map<String, Object> eventData = eventMap.get(eventCode);
-
-        List<String> divisions = (List<String>) eventData.get("divisions");
-
-
-
-        // Cek duplikasi nama divisi
-
-        if (divisions.contains(divisionName)) {
-
+        if (divisionRepository.existsByEventCodeAndDivisionName(eventCode, divisionName)) {
             response.put("status", "error");
-
             response.put("message", "Divisi tersebut sudah ada!");
-
             return response;
-
         }
 
+        divisionRepository.save(new Division(eventCode, divisionName));
 
-
-        // Tambah divisi baru ke daftar koordinasi
-
-        divisions.add(divisionName);
-
-
-
-        // Catat aktivitas ke log ruangan
-
-        List<Map<String, String>> logs = (List<Map<String, String>>) eventData.get("logs");
-
-        Map<String, String> divLog = new HashMap<>();
-
-        divLog.put("at", LocalDateTime.now().format(formatter));
-
-        divLog.put("by", username);
-
-        divLog.put("text", "Menambahkan divisi baru: \"" + divisionName + "\"");
-
-        logs.add(0, divLog);
-
-
+        Log divLog = new Log(eventCode, username, "Menambahkan divisi baru: \"" + divisionName + "\"");
+        logRepository.save(divLog);
 
         response.put("status", "success");
-
         return response;
-
     }
-
-
 
     @PostMapping("/add-task")
-
     public Map<String, Object> addTask(@RequestParam String eventCode, @RequestParam String username, 
-
                                        @RequestParam String division, @RequestParam String title, 
-
                                        @RequestParam String targetDivision, @RequestParam String deadline) {
-
         Map<String, Object> response = new HashMap<>();
-
-        Map<String, Object> eventData = eventMap.get(eventCode);
-
         
+        Task newTask = new Task(eventCode, title, targetDivision, null);
+        taskRepository.save(newTask);
 
-        List<Map<String, Object>> tasks = (List<Map<String, Object>>) eventData.get("tasks");
-
-        
-
-        Map<String, Object> newTask = new HashMap<>();
-
-        newTask.put("id", tasks.size() + 1);
-
-        newTask.put("title", title);
-
-        newTask.put("division", targetDivision);
-
-        newTask.put("isCompleted", false);
-
-        newTask.put("alert", "⏳ Menunggu Eksekusi");
-
-
-
-        tasks.add(newTask);
-
-
-
-        // Catat log
-
-        List<Map<String, String>> logs = (List<Map<String, String>>) eventData.get("logs");
-
-        Map<String, String> taskLog = new HashMap<>();
-
-        taskLog.put("at", LocalDateTime.now().format(formatter));
-
-        taskLog.put("by", username);
-
-        taskLog.put("text", "Membuat tugas baru '" + title + "' untuk " + targetDivision);
-
-        logs.add(0, taskLog);
-
-
+        Log taskLog = new Log(eventCode, username, "Membuat tugas baru '" + title + "' untuk " + targetDivision);
+        logRepository.save(taskLog);
 
         response.put("status", "success");
-
         return response;
-
     }
-
-
 
     @PostMapping("/toggle-task")
-
     public Map<String, Object> toggleTask(@RequestParam String eventCode, @RequestParam String username, 
-
                                           @RequestParam String division, @RequestParam int taskId) {
-
         Map<String, Object> response = new HashMap<>();
+        Optional<Task> taskOpt = taskRepository.findById(taskId);
 
-        Map<String, Object> eventData = eventMap.get(eventCode);
+        if (taskOpt.isPresent()) {
+            Task t = taskOpt.get();
+            boolean currentStatus = t.isCompleted();
+            t.setCompleted(!currentStatus);
+            t.setAlertStatus(!currentStatus ? "✅ Selesai Tuntas" : "⏳ Menunggu Eksekusi");
+            taskRepository.save(t);
 
-        List<Map<String, Object>> tasks = (List<Map<String, Object>>) eventData.get("tasks");
-
-
-
-        for (Map<String, Object> t : tasks) {
-
-            if ((int) t.get("id") == taskId) {
-
-                boolean currentStatus = (boolean) t.get("isCompleted");
-
-                t.put("isCompleted", !currentStatus);
-
-                t.put("alert", !currentStatus ? "✅ Selesai Tuntas" : "⏳ Menunggu Eksekusi");
-
-
-
-                // Catat log perubahan status progress
-
-                List<Map<String, String>> logs = (List<Map<String, String>>) eventData.get("logs");
-
-                Map<String, String> toggleLog = new HashMap<>();
-
-                toggleLog.put("at", LocalDateTime.now().format(formatter));
-
-                toggleLog.put("by", username);
-
-                toggleLog.put("text", (!currentStatus ? "Menyelesaikan" : "Membuka kembali") + " tugas '" + t.get("title") + "'");
-
-                logs.add(0, toggleLog);
-
-                break;
-
-            }
-
+            Log toggleLog = new Log(eventCode, username, (!currentStatus ? "Menyelesaikan" : "Membuka kembali") + " tugas '" + t.getTitle() + "'");
+            logRepository.save(toggleLog);
         }
 
-
-
         response.put("status", "success");
-
         return response;
-
     }
-
-
 
     @PostMapping("/add-announcement")
-
     public Map<String, Object> addAnnouncement(@RequestParam String eventCode, @RequestParam String username, 
-
                                                @RequestParam String division, @RequestParam String text) {
-
         Map<String, Object> response = new HashMap<>();
-
-        Map<String, Object> eventData = eventMap.get(eventCode);
-
-        List<Map<String, Object>> announcements = (List<Map<String, Object>>) eventData.get("announcements");
-
-
-
-        Map<String, Object> newAnn = new HashMap<>();
-
-        newAnn.put("by", username + " (" + division + ")");
-
-        newAnn.put("at", LocalDateTime.now().format(formatter));
-
-        newAnn.put("text", text);
-
-        announcements.add(0, newAnn); // Taruh yang paling baru di atas
-
-
+        
+        Announcement announcement = new Announcement(eventCode, username, division, text);
+        announcementRepository.save(announcement);
 
         response.put("status", "success");
-
         return response;
-
     }
-
-} 
-
+}
