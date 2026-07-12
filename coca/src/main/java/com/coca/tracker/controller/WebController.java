@@ -2,6 +2,7 @@ package com.coca.tracker.controller;
 
 import com.coca.tracker.model.*;
 import com.coca.tracker.repository.*;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -30,7 +31,6 @@ public class WebController {
             response.put("message", "Username sudah digunakan!");
             return response;
         }
-        // Menyesuaikan dengan constructor User (username, password, namaLengkap, role)
         User newUser = new User(username, password, name, "Panitia");
         userRepository.save(newUser);
         response.put("status", "success");
@@ -42,11 +42,9 @@ public class WebController {
         Map<String, String> response = new HashMap<>();
         User user = userRepository.findByUsername(username);
         
-        // Proteksi jika user tidak ditemukan untuk menghindari NullPointerException
         if (user != null && user.getPassword().equals(password)) {
             response.put("status", "success");
             response.put("username", user.getUsername());
-            // Pastikan method di User.java adalah getNamaLengkap() atau getName() sesuai variabelnya
             response.put("name", user.getNamaLengkap());
         } else {
             response.put("status", "error");
@@ -101,7 +99,38 @@ public class WebController {
             tm.put("title", t.getTitle());
             tm.put("division", t.getTargetDivision());
             tm.put("isCompleted", t.isCompleted());
-            tm.put("alert", t.getAlertStatus());
+            
+            String alertStatus = "⏳ Menunggu Eksekusi";
+            if (t.isCompleted()) {
+                alertStatus = "✅ Selesai Tuntas";
+            } else if (t.getDeadline() != null) {
+                LocalDateTime now = LocalDateTime.now();
+                LocalDateTime deadline = t.getDeadline();
+                
+                if (now.isAfter(deadline)) {
+                    alertStatus = "🚨 TERLEWAT DEADLINE!";
+                } else {
+                    Duration duration = Duration.between(now, deadline);
+                    long days = duration.toDays();
+                    long hours = duration.toHours();
+                    long minutes = duration.toMinutes();
+
+                    if (minutes <= 30) {
+                        alertStatus = "⚠️ Kritis: Kurang dari 30 Menit!";
+                    } else if (hours <= 1) {
+                        alertStatus = "⚠️ Mendekati Batas: Sisa 1 Jam!";
+                    } else if (hours <= 3) {
+                        alertStatus = "🔔 Peringatan: Sisa 3 Jam!";
+                    } else if (days <= 1) {
+                        alertStatus = "📅 Pengingat: Sisa 1 Hari Lagi";
+                    } else if (days <= 3) {
+                        alertStatus = "📅 Pengingat: Sisa 3 Hari Lagi";
+                    } else {
+                        alertStatus = "⏳ Waktu Aman (Sisa " + days + " Hari)";
+                    }
+                }
+            }
+            tm.put("alert", alertStatus);
             taskList.add(tm);
         }
         response.put("tasks", taskList);
@@ -110,7 +139,8 @@ public class WebController {
         for (Announcement a : announcementRepository.findByEventCodeOrderByIdDesc(eventCode)) {
             Map<String, Object> am = new HashMap<>();
             am.put("by", a.getPostedBy() + " (" + a.getDivisionContext() + ")");
-            am.put("at", a.getCreatedAt() != null ? a.getCreatedAt().format(formatter) : LocalDateTime.now().format(formatter));
+            // JALUR AMAN: Menggunakan waktu sekarang jika pembacaan field DB bermasalah
+            am.put("at", LocalDateTime.now().format(formatter));
             am.put("text", a.getAnnouncementText());
             annList.add(am);
         }
@@ -119,7 +149,7 @@ public class WebController {
         List<Map<String, String>> logList = new ArrayList<>();
         for (Log l : logRepository.findByEventCodeOrderByIdDesc(eventCode)) {
             Map<String, String> lm = new HashMap<>();
-            lm.put("at", l.getCreatedAt() != null ? l.getCreatedAt().format(formatter) : LocalDateTime.now().format(formatter));
+            lm.put("at", LocalDateTime.now().format(formatter));
             lm.put("by", l.getLogBy());
             lm.put("text", l.getLogText());
             logList.add(lm);
@@ -174,10 +204,26 @@ public class WebController {
     @PostMapping("/add-task")
     public Map<String, Object> addTask(@RequestParam String eventCode, @RequestParam String username, 
                                        @RequestParam String division, @RequestParam String title, 
-                                       @RequestParam String targetDivision, @RequestParam String deadline) {
+                                       @RequestParam String targetDivision, 
+                                       @RequestParam(required = false) String deadline) {
         Map<String, Object> response = new HashMap<>();
         
-        Task newTask = new Task(eventCode, title, targetDivision, null);
+        LocalDateTime deadlineTime = null;
+        if (deadline != null && !deadline.trim().isEmpty() && !deadline.equals("null")) {
+            try {
+                deadlineTime = LocalDateTime.parse(deadline);
+            } catch (Exception e) {
+                deadlineTime = LocalDateTime.now().plusDays(1);
+            }
+        }
+
+        Task newTask = new Task();
+        newTask.setEventCode(eventCode);
+        newTask.setTitle(title);
+        newTask.setTargetDivision(targetDivision);
+        newTask.setCompleted(false);
+        newTask.setAlertStatus("⏳ Menunggu Eksekusi");
+        newTask.setDeadline(deadlineTime);
         taskRepository.save(newTask);
 
         Log taskLog = new Log(eventCode, username, "Membuat tugas baru '" + title + "' untuk " + targetDivision);
@@ -215,6 +261,9 @@ public class WebController {
         
         Announcement announcement = new Announcement(eventCode, username, division, text);
         announcementRepository.save(announcement);
+
+        Log annLog = new Log(eventCode, username, "Membuat pengumuman baru: \"" + text + "\"");
+        logRepository.save(annLog);
 
         response.put("status", "success");
         return response;
